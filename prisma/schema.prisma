@@ -1,0 +1,799 @@
+// =============================================================================
+// Talentos Bronze — Modelo de dados (PostgreSQL + Prisma 7)
+// -----------------------------------------------------------------------------
+// Convenções:
+//  - Valores monetários em CENTAVOS (Int). Ex.: R$ 94,99 => 9499
+//  - Instantes (startAt, endAt, createdAt...) em timestamptz (UTC no banco).
+//  - `localDate` = data civil em America/Bahia, usada para consultas de agenda.
+//  - Horários do dia (expediente, janela de sol) em MINUTOS desde 00:00.
+//    Ex.: 07:00 => 420 | 11:30 => 690
+//  - Tudo que é regra de negócio configurável vive em StudioSettings / tabelas
+//    próprias — nunca fixo no código.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum StaffRole {
+  ADMIN
+  RECEPTION
+  PROFESSIONAL
+}
+
+/// sol / máquina / combinado / adicional (RF13)
+enum ServiceType {
+  SUN
+  MACHINE
+  COMBO
+  ADDON
+}
+
+enum ResourceKind {
+  MACHINE
+  SUN
+}
+
+enum AppointmentStatus {
+  PENDING // aguardando confirmação / sinal
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  RESCHEDULED_RAIN // remarcado por chuva (o novo agendamento aponta para este)
+  RESCHEDULED // remarcado por outro motivo
+}
+
+enum BookingChannel {
+  PUBLIC_PAGE
+  STAFF
+  WHATSAPP
+}
+
+enum CancelledBy {
+  CLIENT
+  STAFF
+  SYSTEM
+}
+
+enum BlockReason {
+  DAY_OFF // folga
+  MAINTENANCE // manutenção
+  HOLIDAY // feriado
+  RAIN // chuva / nublado
+  OTHER
+}
+
+/// Abrangência do bloqueio (RF06)
+enum BlockScope {
+  WHOLE_STUDIO // tudo no intervalo (sol + máquinas)
+  SUN_ONLY // só serviços de sol (caso típico de chuva)
+  MACHINE_ONLY // uma máquina específica ou todas
+}
+
+enum SkinPhototype {
+  TYPE_I
+  TYPE_II
+  TYPE_III
+  TYPE_IV
+  TYPE_V
+  TYPE_VI
+}
+
+enum PaymentMethod {
+  PIX
+  CREDIT_CARD
+  DEBIT_CARD
+  CASH
+  PACKAGE
+}
+
+enum PaymentKind {
+  DEPOSIT // sinal
+  FULL
+  BALANCE // restante após sinal
+  PACKAGE_PURCHASE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+  FORFEITED // sinal perdido por cancelamento fora do prazo
+}
+
+enum ClientPackageStatus {
+  ACTIVE
+  EXHAUSTED
+  EXPIRED
+  CANCELLED
+}
+
+enum MessageChannel {
+  WHATSAPP
+  EMAIL
+}
+
+enum MessageTemplateKey {
+  BOOKING_CONFIRMATION
+  BOOKING_REMINDER
+  BOOKING_CANCELLED
+  BOOKING_RESCHEDULED
+  RAIN_RESCHEDULE
+  WAITLIST_SLOT_AVAILABLE
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum WaitlistStatus {
+  WAITING
+  NOTIFIED
+  BOOKED
+  EXPIRED
+  CANCELLED
+}
+
+// =============================================================================
+// CONFIGURAÇÕES (seção 7) — linha única (id = 1)
+// =============================================================================
+
+model StudioSettings {
+  id Int @id @default(1)
+
+  studioName     String @default("Talentos Bronze")
+  timezone       String @default("America/Bahia")
+  whatsappNumber String @default("5571982699963")
+  instagram      String @default("@talentos_bronzze")
+
+  /// Intervalo de limpeza/preparação entre sessões na máquina
+  machineCleaningBufferMinutes Int @default(10)
+  /// Granularidade dos horários oferecidos na máquina (ex.: a cada 30 min)
+  machineSlotStepMinutes       Int @default(30)
+
+  /// Antecedência mínima para agendar
+  minBookingAdvanceMinutes Int @default(120)
+  /// Até quantos dias à frente o cliente pode agendar
+  maxBookingAdvanceDays    Int @default(60)
+  /// Cancelamento gratuito até X minutos antes
+  freeCancellationMinutes  Int @default(240)
+  /// Intervalo mínimo entre sessões de bronzeamento do mesmo cliente
+  minHoursBetweenSessions  Int @default(48)
+
+  /// Promoção da 2ª sessão
+  returnDiscountEnabled Boolean @default(true)
+  returnDiscountCents   Int     @default(2000)
+  returnDiscountDays    Int     @default(20)
+
+  /// Sinal
+  depositRequired Boolean @default(false)
+  depositCents    Int     @default(0)
+
+  /// Remarcação por chuva: gratuita e sem limite (pendência provisória)
+  rainRescheduleFree  Boolean @default(true)
+  rainRescheduleLimit Int? // null = sem limite
+
+  /// Lembrete automático X horas antes
+  reminderHoursBefore Int @default(24)
+
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id])
+}
+
+/// Horário de funcionamento por dia da semana (0 = domingo ... 6 = sábado)
+model BusinessHours {
+  id         String  @id @default(cuid())
+  weekday    Int     @unique
+  isOpen     Boolean @default(true)
+  opensAt    Int // minutos desde 00:00
+  closesAt   Int
+  breakStart Int? // intervalo (almoço)
+  breakEnd   Int?
+}
+
+// =============================================================================
+// RECURSOS (máquinas e turnos de sol)
+// =============================================================================
+
+/// Máquina/cama de bronzeamento artificial (RF15)
+model Machine {
+  id        String  @id @default(cuid())
+  name      String
+  /// Quantas pessoas a máquina comporta por vez
+  capacity  Int     @default(1)
+  active    Boolean @default(true)
+  sortOrder Int     @default(0)
+  notes     String?
+
+  reservations ResourceReservation[]
+  blocks       ScheduleBlock[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Turno/janela de sol (ex.: "Manhã", 07:00–11:00, 4 vagas).
+/// Capacidade é por TURNO, não por horário (regra de negócio 2).
+model SunShift {
+  id        String  @id @default(cuid())
+  name      String
+  startsAt  Int // minutos desde 00:00
+  endsAt    Int
+  capacity  Int     @default(4)
+  /// Dias da semana em que o turno existe (0..6)
+  weekdays  Int[]   @default([1, 2, 3, 4, 5, 6])
+  active    Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  reservations ResourceReservation[]
+  blocks       ScheduleBlock[]
+  appointments Appointment[]
+  waitlist     WaitlistEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// =============================================================================
+// USUÁRIOS DA EQUIPE E ACESSO (RF28, RF29)
+// =============================================================================
+
+model User {
+  id                String    @id @default(cuid())
+  name              String
+  email             String    @unique
+  phone             String?
+  passwordHash      String
+  role              StaffRole
+  active            Boolean   @default(true)
+  /// Comissão (%) quando aplicável (RF18), ex.: 30.00
+  commissionPercent Decimal?  @db.Decimal(5, 2)
+  lastLoginAt       DateTime?
+
+  workSchedules       ProfessionalSchedule[]
+  appointmentsAsPro   Appointment[]          @relation("AppointmentProfessional")
+  appointmentsCreated Appointment[]          @relation("AppointmentCreatedBy")
+  blocksCreated       ScheduleBlock[]
+  clientNotes         ClientNote[]
+  paymentsReceived    Payment[]
+  passwordResets      PasswordResetToken[]
+  sessions            Session[]
+  auditLogs           AuditLog[]
+  settingsUpdates     StudioSettings[]
+  expenses            Expense[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Horário de trabalho dos profissionais (RF15)
+model ProfessionalSchedule {
+  id       String @id @default(cuid())
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekday  Int
+  startsAt Int
+  endsAt   Int
+
+  @@unique([userId, weekday, startsAt])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  userAgent String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// =============================================================================
+// CLIENTES (RF09–RF12) — LGPD
+// =============================================================================
+
+/// Cliente identificado por nome + WhatsApp (sem senha).
+model Client {
+  id        String    @id @default(cuid())
+  name      String
+  /// WhatsApp normalizado só com dígitos, com DDI. Ex.: 5571982699963
+  phone     String    @unique
+  email     String?
+  birthDate DateTime? @db.Date
+  instagram String?
+  /// Como conheceu o estúdio (dashboard de origem)
+  source    String?
+
+  /// LGPD — aceite da política de privacidade
+  privacyAcceptedAt DateTime?
+  marketingOptIn    Boolean   @default(false)
+  /// LGPD — anonimização a pedido do titular
+  anonymizedAt      DateTime?
+
+  appointments  Appointment[]
+  anamneses     Anamnesis[]
+  consents      ClientConsent[]
+  notes         ClientNote[]
+  packages      ClientPackage[]
+  payments      Payment[]
+  waitlist      WaitlistEntry[]
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}
+
+/// Ficha de anamnese (RF11). Versionada: a mais recente é a vigente.
+model Anamnesis {
+  id       String @id @default(cuid())
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  skinPhototype       SkinPhototype?
+  hasAllergies        Boolean        @default(false)
+  allergies           String?
+  usesMedication      Boolean        @default(false)
+  medications         String?
+  /// Medicamentos fotossensibilizantes (ex.: isotretinoína, alguns antibióticos)
+  photosensitiveMeds  Boolean        @default(false)
+  isPregnant          Boolean        @default(false)
+  hasSkinCondition    Boolean        @default(false)
+  skinConditions      String?
+  historyOfSkinCancer Boolean        @default(false)
+  recentProcedures    String? // peelings, depilação a laser etc.
+  additionalNotes     String?
+
+  /// Respostas extras flexíveis (perguntas futuras sem migração)
+  extraAnswers Json?
+
+  filledAt DateTime @default(now())
+
+  @@index([clientId, filledAt])
+}
+
+/// Versões do termo de consentimento
+model ConsentTerm {
+  id          String   @id @default(cuid())
+  version     Int      @unique
+  title       String
+  body        String
+  publishedAt DateTime @default(now())
+  isCurrent   Boolean  @default(false)
+
+  acceptances ClientConsent[]
+}
+
+/// Aceite digital do termo (obrigatório antes do 1º agendamento)
+model ClientConsent {
+  id         String      @id @default(cuid())
+  clientId   String
+  client     Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  termId     String
+  term       ConsentTerm @relation(fields: [termId], references: [id])
+  acceptedAt DateTime    @default(now())
+  ip         String?
+  userAgent  String?
+
+  @@unique([clientId, termId])
+}
+
+/// Observações internas (RF12) — nunca visíveis ao cliente
+model ClientNote {
+  id       String  @id @default(cuid())
+  clientId String
+  client   Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  authorId String
+  author   User    @relation(fields: [authorId], references: [id])
+  body     String
+  pinned   Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@index([clientId])
+}
+
+// =============================================================================
+// SERVIÇOS E PACOTES (RF13, RF14)
+// =============================================================================
+
+model Service {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  description String?
+  type        ServiceType
+  priceCents  Int
+
+  /// Minutos que consomem VAGA DE SOL (0 = não usa sol)
+  sunMinutes     Int @default(0)
+  /// Minutos que consomem MÁQUINA (0 = não usa máquina)
+  machineMinutes Int @default(0)
+  /// Duração adicional sem recurso (ex.: banho de lua: 15 min)
+  extraMinutes   Int @default(0)
+
+  /// Pode ser somado a outro serviço
+  isAddon                   Boolean @default(false)
+  /// Pode ser agendado sozinho (banho de lua = ambos true)
+  allowStandalone           Boolean @default(true)
+  /// Conta como "sessão de bronzeamento" (intervalo mínimo + promo 2ª sessão)
+  isTanningSession          Boolean @default(true)
+  /// Elegível ao desconto da 2ª sessão
+  eligibleForReturnDiscount Boolean @default(true)
+
+  active    Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  appointmentItems AppointmentItem[]
+  packageServices  PackageService[]
+  waitlist         WaitlistEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Modelo de pacote vendido (fase 2)
+model Package {
+  id           String  @id @default(cuid())
+  name         String
+  description  String?
+  sessions     Int
+  validityDays Int
+  priceCents   Int
+  active       Boolean @default(true)
+
+  services       PackageService[]
+  clientPackages ClientPackage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PackageService {
+  packageId String
+  package   Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([packageId, serviceId])
+}
+
+/// Pacote comprado por um cliente — saldo e validade
+model ClientPackage {
+  id                String              @id @default(cuid())
+  clientId          String
+  client            Client              @relation(fields: [clientId], references: [id])
+  packageId         String
+  package           Package             @relation(fields: [packageId], references: [id])
+  sessionsTotal     Int
+  sessionsRemaining Int
+  purchasedAt       DateTime            @default(now())
+  expiresAt         DateTime
+  status            ClientPackageStatus @default(ACTIVE)
+  pricePaidCents    Int
+
+  /// Sessões consumidas (só ao concluir o atendimento)
+  appointments Appointment[]
+  payments     Payment[]
+
+  @@index([clientId, status])
+}
+
+// =============================================================================
+// AGENDAMENTOS (RF02–RF05)
+// =============================================================================
+
+model Appointment {
+  id         String @id @default(cuid())
+  /// Código curto para o cliente gerenciar sem senha (ex.: "TB-7K3Q")
+  publicCode String @unique
+
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id])
+
+  professionalId String?
+  professional   User?   @relation("AppointmentProfessional", fields: [professionalId], references: [id])
+
+  status  AppointmentStatus @default(CONFIRMED)
+  channel BookingChannel    @default(PUBLIC_PAGE)
+
+  /// Data civil em America/Bahia
+  localDate DateTime @db.Date
+  /// Início/fim totais do atendimento (UTC)
+  startAt   DateTime
+  endAt     DateTime
+
+  /// Turno de sol reservado (sol, turbo, intense)
+  sunShiftId String?
+  sunShift   SunShift? @relation(fields: [sunShiftId], references: [id])
+
+  // ---- Valores (snapshot no momento do agendamento) ----
+  subtotalCents  Int
+  discountCents  Int     @default(0)
+  totalCents     Int
+  /// Ex.: "RETURN_20_DAYS" (promo 2ª sessão)
+  discountReason String?
+
+  /// Pacote usado (sessão debitada apenas ao concluir)
+  clientPackageId String?
+  clientPackage   ClientPackage? @relation(fields: [clientPackageId], references: [id])
+
+  clientNotes   String? // observação do cliente no agendamento
+  internalNotes String?
+
+  // ---- Ciclo de vida ----
+  confirmedAt      DateTime?
+  checkedInAt      DateTime?
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+  cancelledBy      CancelledBy?
+  cancelReason     String?
+  /// true se cancelado fora do prazo gratuito
+  lateCancellation Boolean      @default(false)
+
+  /// Remarcação: o NOVO agendamento aponta para o ANTIGO
+  rescheduledFromId String?      @unique
+  rescheduledFrom   Appointment? @relation("Reschedule", fields: [rescheduledFromId], references: [id])
+  rescheduledTo     Appointment? @relation("Reschedule")
+
+  /// Bloqueio (ex.: chuva) que afetou este agendamento
+  affectedByBlockId String?
+  affectedByBlock   ScheduleBlock? @relation(fields: [affectedByBlockId], references: [id])
+
+  createdById String?
+  createdBy   User?   @relation("AppointmentCreatedBy", fields: [createdById], references: [id])
+
+  items         AppointmentItem[]
+  reservations  ResourceReservation[]
+  payments      Payment[]
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([localDate, status])
+  @@index([clientId, status, completedAt])
+  @@index([professionalId, localDate])
+}
+
+/// Serviços do agendamento (principal + adicionais), com snapshot de preço
+model AppointmentItem {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  serviceId     String
+  service       Service     @relation(fields: [serviceId], references: [id])
+
+  serviceName    String
+  serviceType    ServiceType
+  priceCents     Int
+  sunMinutes     Int
+  machineMinutes Int
+  extraMinutes   Int
+  isAddon        Boolean     @default(false)
+
+  @@index([appointmentId])
+  @@index([serviceId])
+}
+
+/// Ocupação de recurso — base do bloqueio de conflitos (RF03, regras 3 e 4).
+///  - MACHINE: ocupa a máquina de startAt até endAt; `bufferEndAt` inclui limpeza.
+///  - SUN: ocupa 1 vaga do turno no dia (startAt/endAt = janela do turno).
+/// A capacidade é validada em transação somando reservas ativas sobrepostas.
+model ResourceReservation {
+  id            String       @id @default(cuid())
+  appointmentId String
+  appointment   Appointment  @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  kind          ResourceKind
+
+  machineId  String?
+  machine    Machine?  @relation(fields: [machineId], references: [id])
+  sunShiftId String?
+  sunShift   SunShift? @relation(fields: [sunShiftId], references: [id])
+
+  localDate   DateTime @db.Date
+  startAt     DateTime
+  endAt       DateTime
+  /// endAt + intervalo de limpeza (somente MACHINE)
+  bufferEndAt DateTime
+  /// Lugares ocupados (normalmente 1)
+  seats       Int      @default(1)
+  /// false quando o agendamento é cancelado/remarcado (libera a vaga)
+  active      Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+
+  @@index([kind, localDate, active])
+  @@index([machineId, startAt, bufferEndAt])
+  @@index([sunShiftId, localDate, active])
+}
+
+/// Bloqueio manual (RF06): folga, manutenção, feriado, CHUVA.
+model ScheduleBlock {
+  id     String      @id @default(cuid())
+  reason BlockReason
+  scope  BlockScope  @default(WHOLE_STUDIO)
+
+  startAt DateTime
+  endAt   DateTime
+
+  /// Opcional: restringe a uma máquina / a um turno de sol
+  machineId  String?
+  machine    Machine?  @relation(fields: [machineId], references: [id])
+  sunShiftId String?
+  sunShift   SunShift? @relation(fields: [sunShiftId], references: [id])
+
+  description       String?
+  /// Quando os clientes afetados foram avisados (chuva)
+  clientsNotifiedAt DateTime?
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+
+  affectedAppointments Appointment[]
+
+  createdAt DateTime @default(now())
+
+  @@index([startAt, endAt])
+}
+
+// =============================================================================
+// LISTA DE ESPERA (RF08 — fase 3)
+// =============================================================================
+
+model WaitlistEntry {
+  id            String         @id @default(cuid())
+  clientId      String
+  client        Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  serviceId     String
+  service       Service        @relation(fields: [serviceId], references: [id])
+  localDate     DateTime       @db.Date
+  sunShiftId    String?
+  sunShift      SunShift?      @relation(fields: [sunShiftId], references: [id])
+  /// Faixa desejada para máquina (minutos desde 00:00)
+  preferredFrom Int?
+  preferredTo   Int?
+  status        WaitlistStatus @default(WAITING)
+  notifiedAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([localDate, status])
+}
+
+// =============================================================================
+// FINANCEIRO (RF16–RF19)
+// =============================================================================
+
+model Payment {
+  id       String @id @default(cuid())
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id])
+
+  appointmentId   String?
+  appointment     Appointment?   @relation(fields: [appointmentId], references: [id])
+  clientPackageId String?
+  clientPackage   ClientPackage? @relation(fields: [clientPackageId], references: [id])
+
+  amountCents Int
+  method      PaymentMethod
+  kind        PaymentKind
+  status      PaymentStatus @default(PENDING)
+  paidAt      DateTime?
+  dueAt       DateTime?
+  externalRef String? // id da transação Pix/maquininha
+  notes       String?
+
+  receivedById String?
+  receivedBy   User?   @relation(fields: [receivedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, paidAt])
+  @@index([appointmentId])
+  @@index([clientId])
+}
+
+model Expense {
+  id          String         @id @default(cuid())
+  description String
+  category    String
+  amountCents Int
+  paidAt      DateTime
+  method      PaymentMethod?
+  createdById String
+  createdBy   User           @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([paidAt])
+}
+
+// =============================================================================
+// MENSAGERIA (RF07)
+// =============================================================================
+
+/// Modelos editáveis. Variáveis: {{nome}}, {{servico}}, {{data}}, {{hora}},
+/// {{turno}}, {{valor}}, {{codigo}}, {{link}}
+model MessageTemplate {
+  id        String             @id @default(cuid())
+  key       MessageTemplateKey
+  channel   MessageChannel
+  subject   String? // e-mail
+  body      String
+  active    Boolean            @default(true)
+  updatedAt DateTime           @updatedAt
+
+  @@unique([key, channel])
+}
+
+model Notification {
+  id            String             @id @default(cuid())
+  clientId      String
+  client        Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  appointmentId String?
+  appointment   Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  channel       MessageChannel
+  templateKey   MessageTemplateKey
+  renderedBody  String
+  status        NotificationStatus @default(QUEUED)
+  scheduledFor  DateTime           @default(now())
+  sentAt        DateTime?
+  error         String?
+  providerId    String?
+
+  createdAt DateTime @default(now())
+
+  @@index([status, scheduledFor])
+}
+
+// =============================================================================
+// AUDITORIA (LGPD / segurança)
+// =============================================================================
+
+model AuditLog {
+  id       String  @id @default(cuid())
+  userId   String?
+  user     User?   @relation(fields: [userId], references: [id])
+  action   String // ex.: "appointment.cancel", "client.view_anamnesis"
+  entity   String
+  entityId String?
+  metadata Json?
+  ip       String?
+
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

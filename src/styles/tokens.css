@@ -1,0 +1,45 @@
+/* ==========================================================================
+   Talentos Bronze — Design Tokens (Seção 8 do Briefing)
+   ========================================================================== */
+
+:root {
+  /* Paleta oficial da landing page */
+  --wine: #6d2417;
+  --terra: #8e351e;
+  --rust: #a94825;
+  --gold: #e8b85d;
+  --cream: #fff3df;
+  --sand: #e9cda9;
+  --ink: #24140f;
+  --muted: #71584c;
+
+  /* Complementos observados na landing page */
+  --surface-light: #fffaf3;
+  --text-on-dark: #fff7e8;
+  --text-on-gold: #431b11;
+  --gold-gradient-from: #f2ce8a;
+  --gold-gradient-to: #daa04c;
+
+  /* Cores de status da agenda */
+  --status-confirmed: #5e7a3a;
+  --status-pending: var(--gold);
+  --status-cancelled: var(--wine);
+  --status-rain: #5b7a8c;
+
+  /* Tokens semânticos */
+  --bg-page: var(--surface-light);
+  --bg-card: var(--cream);
+  --bg-dark: var(--terra);
+  --bg-sidebar: var(--wine);
+  --border-subtle: var(--sand);
+  --text-primary: var(--ink);
+  --text-secondary: var(--muted);
+
+  /* Raios, sombras e transições */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 9999px;
+  --shadow-card: 0 8px 24px -12px rgba(36, 20, 15, 0.14);
+  --shadow-gold: 0 10px 24px -10px rgba(218, 160, 76, 0.55);
+}

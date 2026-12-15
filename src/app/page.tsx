@@ -1,69 +1,118 @@
 import Image from "next/image";
+import Link from "next/link";
+import { ArchFrame, Button } from "@/components/ui";
+import { EnvironmentScrollShowcase } from "@/components/home/EnvironmentScrollShowcase";
 
-export default function Home() {
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="flex-1 flex flex-col">
+      {/* Topo terracota de apresentação alinhado à identidade visual */}
+      <section className="bg-terra text-text-on-dark px-5 pt-6 pb-16 sm:pb-24">
+        <div className="mx-auto max-w-5xl flex flex-col gap-12 sm:gap-16">
+          {/* Barra superior limpa */}
+          <header className="flex items-center justify-between gap-4 border-b border-text-on-dark/15 pb-4">
+            <span className="eyebrow text-gold">Talentos Bronze</span>
+            <nav className="flex items-center gap-5 text-xs sm:text-sm font-medium text-text-on-dark/85">
+              <a
+                href="#nosso-espaco"
+                className="hover:text-gold transition-colors"
+              >
+                Nosso espaço
+              </a>
+              <Link
+                href="/agendar/minha-reserva"
+                className="hover:text-gold transition-colors"
+              >
+                Minha reserva
+              </Link>
+            </nav>
+          </header>
+
+          {/* Hero editorial */}
+          <div className="grid gap-10 md:grid-cols-[1.2fr_0.8fr] items-center">
+            <div className="flex flex-col gap-5">
+              <span className="eyebrow text-gold">
+                Um amor por bronzear · Salvador, BA
+              </span>
+              <h1 className="font-display text-4xl sm:text-6xl font-semibold leading-[1.08] text-text-on-dark">
+                Seu brilho. Seu bronze. Sua beleza.
+              </h1>
+              <p className="text-sm sm:text-base text-text-on-dark/85 max-w-xl leading-relaxed">
+                Bronzeamento natural sob o sol da manhã e bronzeamento na máquina UV com horário marcado. Reserve online em poucos passos, com cuidado personalizado para a sua pele.
+              </p>
+
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Link href="/agendar">
+                  <Button variant="primary" size="lg">
+                    Agendar horário
+                  </Button>
+                </Link>
+                <Link href="/agendar/minha-reserva">
+                  <Button variant="outline-light" size="lg">
+                    Acessar minha reserva
+                  </Button>
+                </Link>
+              </div>
+
+              <a
+                href="#nosso-espaco"
+                className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-gold/90 hover:text-gold w-fit"
+              >
+                <span className="h-px w-8 bg-gold/70" aria-hidden="true" />
+                Role para conhecer o ambiente do estúdio
+              </a>
+            </div>
+
+            <div className="mx-auto w-60 sm:w-72">
+              <ArchFrame className="aspect-[3/4]">
+                <div className="relative h-full w-full">
+                  <Image
+                    src="/images/detalhe-estudio.jpg"
+                    alt="Detalhe ensolarado do estúdio Talentos Bronze com parede terracota, óleos bronzeadores e toalha areia"
+                    fill
+                    priority
+                    sizes="(max-width: 640px) 240px, 288px"
+                    className="object-cover"
+                  />
+                </div>
+              </ArchFrame>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      {/* Seção clara com animação de scroll revelando a imagem do ambiente */}
+      <EnvironmentScrollShowcase />
+
+      {/* Rodapé acolhedor */}
+      <footer className="bg-wine text-text-on-dark/85 px-5 py-8 border-t border-gold/25">
+        <div className="mx-auto max-w-5xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs sm:text-sm">
+          <div>
+            <span className="font-display text-xl font-semibold text-text-on-dark block">
+              Talentos Bronze
+            </span>
+            <span className="text-text-on-dark/70">
+              Salvador, Bahia · @talentos_bronzze
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-5">
+            <a
+              href="https://wa.me/5571982699963"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gold hover:underline underline-offset-4"
+            >
+              WhatsApp (71) 98269-9963
+            </a>
+            <Link href="/agendar" className="hover:text-gold transition-colors">
+              Agendar
+            </Link>
+            <Link href="/agendar/minha-reserva" className="hover:text-gold transition-colors">
+              Minha reserva
+            </Link>
+          </div>
         </div>
-      </main>
-    </div>
+      </footer>
+    </main>
   );
 }
