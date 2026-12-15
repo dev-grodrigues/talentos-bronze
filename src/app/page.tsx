@@ -11,39 +11,41 @@ export default function HomePage() {
   return (
     <main className="flex-1 flex flex-col">
       {/* Topo creme acolhedor alinhado à identidade visual */}
-      <section className="bg-cream text-ink px-5 pt-6 pb-16 sm:pb-24">
-        <div className="mx-auto max-w-5xl flex flex-col gap-12 sm:gap-16">
-          {/* Barra superior limpa */}
-          <header className="flex items-center justify-between gap-4 border-b border-sand pb-4">
-            <span className="eyebrow text-wine">Talentos Bronze</span>
-            <nav className="flex items-center gap-5 text-xs sm:text-sm font-medium text-wine/85">
-              <a
-                href="#nosso-espaco"
-                className="hover:text-rust transition-colors"
-              >
-                Nosso espaço
-              </a>
-              <a
-                href="#experiencia"
-                className="hover:text-rust transition-colors"
-              >
-                Experiência
-              </a>
-              <a
-                href="#duvidas"
-                className="hover:text-rust transition-colors"
-              >
-                Dúvidas
-              </a>
-              <Link
-                href="/agendar/minha-reserva"
-                className="hover:text-rust transition-colors"
-              >
-                Minha reserva
-              </Link>
-            </nav>
-          </header>
+      <section className="bg-cream text-ink pt-5 pb-16 sm:pb-24">
+        {/* Barra superior em largura total: logo à esquerda e menu à direita */}
+        <header className="w-full px-5 sm:px-10 lg:px-14 pb-4 border-b border-sand flex items-center justify-between gap-4">
+          <Link href="/" className="eyebrow text-wine shrink-0">
+            Talentos Bronze
+          </Link>
+          <nav className="ml-auto flex flex-wrap items-center justify-end gap-4 sm:gap-7 text-xs sm:text-sm font-medium text-wine/85">
+            <a
+              href="#nosso-espaco"
+              className="hover:text-rust transition-colors"
+            >
+              Nosso espaço
+            </a>
+            <a
+              href="#experiencia"
+              className="hover:text-rust transition-colors"
+            >
+              Experiência
+            </a>
+            <a
+              href="#duvidas"
+              className="hover:text-rust transition-colors"
+            >
+              Dúvidas
+            </a>
+            <Link
+              href="/agendar/minha-reserva"
+              className="hover:text-rust transition-colors"
+            >
+              Minha reserva
+            </Link>
+          </nav>
+        </header>
 
+        <div className="mx-auto max-w-5xl px-5 pt-12 sm:pt-16">
           {/* Hero editorial */}
           <div className="grid gap-10 md:grid-cols-[1.2fr_0.8fr] items-center">
             <div className="flex flex-col gap-5">
