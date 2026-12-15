@@ -40,7 +40,6 @@ export async function getAvailabilityForDate(
     throw new Error("Configurações do estúdio não encontradas. Execute o seed.");
   }
 
-  // Preservar validação com a mesma ordem/conjunto encontrado
   const resolved = resolveSelection(services);
   if ("error" in resolved) {
     return {
@@ -119,7 +118,7 @@ export async function getAvailabilityForDate(
     }),
   ]);
 
-  // Verifica se existe um bloqueio de estúdio inteiro cobrindo todo o expediente
+  // Verifica se existe bloqueio de estúdio inteiro cobrindo todo o expediente
   const openStartMs = localDateTimeToUtc(isoDate, businessHours.opensAt).getTime();
   const openEndMs = localDateTimeToUtc(isoDate, businessHours.closesAt).getTime();
   const fullStudioBlock = blocks.find(
@@ -145,48 +144,50 @@ export async function getAvailabilityForDate(
   const needsSun = resolved.mode === "SUN" || resolved.mode === "COMBO";
   const needsMachine = resolved.mode === "MACHINE" || resolved.mode === "COMBO";
 
-  // -------------------------------------------------------------------------
-  // 1. Disponibilidade de turnos de sol
-  // -------------------------------------------------------------------------
-  const shiftAvailabilities: ShiftAvailability[] = [];
-  if (needsSun) {
-    const activeShiftsForDay = sunShifts.filter((s) => s.weekdays.includes(wd));
-
-    for (const shift of activeShiftsForDay) {
-      const shiftStartMs = localDateTimeToUtc(isoDate, shift.startsAt).getTime();
-      const shiftEndMs = localDateTimeToUtc(isoDate, shift.endsAt).getTime();
-
-      const blocking = blocks.find((b) => {
-        if (b.scope === "MACHINE_ONLY") return false;
-        if (b.sunShiftId && b.sunShiftId !== shift.id) return false;
-        return overlaps(shiftStartMs, shiftEndMs, b.startAt.getTime(), b.endAt.getTime());
-      });
-
-      const usedSeats = reservations
-        .filter((r) => r.kind === "SUN" && r.sunShiftId === shift.id)
-        .reduce((sum, r) => sum + r.seats, 0);
-
-      const remaining = blocking ? 0 : Math.max(0, shift.capacity - usedSeats);
-      // Para sol puro, permite reservar enquanto o início da sessão (ou fim menos duração) ainda respeita antecedência
-      const latestAllowedStartMs = shiftEndMs - resolved.sunMinutes * 60_000;
-      const bookable = minStartUtcMs <= latestAllowedStartMs;
-
-      shiftAvailabilities.push({
-        id: shift.id,
-        name: shift.name,
-        startsAt: shift.startsAt,
-        endsAt: shift.endsAt,
-        capacity: shift.capacity,
-        remaining,
-        blockedReason: blocking ? blocking.reason : null,
-        bookable,
-      });
+  const fitsBusinessHours = (startMin: number, durationMin: number): boolean => {
+    const endMin = startMin + durationMin;
+    if (startMin < businessHours.opensAt || endMin > businessHours.closesAt) {
+      return false;
     }
-  }
+    if (
+      businessHours.breakStart !== null &&
+      businessHours.breakEnd !== null &&
+      overlaps(startMin, endMin, businessHours.breakStart, businessHours.breakEnd)
+    ) {
+      return false;
+    }
+    return true;
+  };
 
-  // -------------------------------------------------------------------------
-  // 2. Helper para verificar se existe máquina livre num intervalo
-  // -------------------------------------------------------------------------
+  // Verifica se há vaga de sol livre no horário específico dentro de um turno
+  const hasFreeSunAt = (
+    shift: (typeof sunShifts)[number],
+    startMinutes: number,
+    durationMin: number
+  ): { ok: boolean; blockedReason: string | null } => {
+    const slotStartMs = localDateTimeToUtc(isoDate, startMinutes).getTime();
+    const slotEndMs = localDateTimeToUtc(isoDate, startMinutes + durationMin).getTime();
+
+    const blocking = blocks.find((b) => {
+      if (b.scope === "MACHINE_ONLY") return false;
+      if (b.sunShiftId && b.sunShiftId !== shift.id) return false;
+      return overlaps(slotStartMs, slotEndMs, b.startAt.getTime(), b.endAt.getTime());
+    });
+    if (blocking) return { ok: false, blockedReason: blocking.reason };
+
+    const overlappingSeats = reservations
+      .filter(
+        (r) =>
+          r.kind === "SUN" &&
+          r.sunShiftId === shift.id &&
+          overlaps(slotStartMs, slotEndMs, r.startAt.getTime(), r.endAt.getTime())
+      )
+      .reduce((sum, r) => sum + r.seats, 0);
+
+    return { ok: overlappingSeats + 1 <= shift.capacity, blockedReason: null };
+  };
+
+  // Verifica se existe máquina livre no horário específico
   const hasFreeMachine = (startMinutes: number): boolean => {
     if (machines.length === 0) return false;
     const slotStartMs = localDateTimeToUtc(isoDate, startMinutes).getTime();
@@ -223,29 +224,64 @@ export async function getAvailabilityForDate(
     return false;
   };
 
-  // Helper para verificar expediente e intervalo
-  const fitsBusinessHours = (startMin: number, durationMin: number): boolean => {
-    const endMin = startMin + durationMin;
-    if (startMin < businessHours.opensAt || endMin > businessHours.closesAt) {
-      return false;
-    }
-    if (
-      businessHours.breakStart !== null &&
-      businessHours.breakEnd !== null &&
-      overlaps(startMin, endMin, businessHours.breakStart, businessHours.breakEnd)
-    ) {
-      return false;
-    }
-    return true;
-  };
+  // -------------------------------------------------------------------------
+  // 1. Turnos de sol configurados para o dia
+  // -------------------------------------------------------------------------
+  const activeShiftsForDay = needsSun
+    ? sunShifts.filter((s) => s.weekdays.includes(wd))
+    : [];
+
+  const shiftAvailabilities: ShiftAvailability[] = activeShiftsForDay.map((shift) => {
+    const shiftStartMs = localDateTimeToUtc(isoDate, shift.startsAt).getTime();
+    const shiftEndMs = localDateTimeToUtc(isoDate, shift.endsAt).getTime();
+
+    const fullShiftBlock = blocks.find((b) => {
+      if (b.scope === "MACHINE_ONLY") return false;
+      if (b.sunShiftId && b.sunShiftId !== shift.id) return false;
+      return b.startAt.getTime() <= shiftStartMs && b.endAt.getTime() >= shiftEndMs;
+    });
+
+    const latestAllowedStartMs = shiftEndMs - resolved.sunMinutes * 60_000;
+    const bookable = minStartUtcMs <= latestAllowedStartMs;
+
+    return {
+      id: shift.id,
+      name: shift.name,
+      startsAt: shift.startsAt,
+      endsAt: shift.endsAt,
+      capacity: shift.capacity,
+      remaining: fullShiftBlock ? 0 : shift.capacity,
+      blockedReason: fullShiftBlock ? fullShiftBlock.reason : null,
+      bookable,
+    };
+  });
 
   // -------------------------------------------------------------------------
-  // 3. Geração de horários conforme o modo
+  // 2. Geração de horários (agora TODOS os modos escolhem horário exato!)
   // -------------------------------------------------------------------------
   const step = Math.max(settings.machineSlotStepMinutes, 10);
   const slots: TimeSlot[] = [];
+  let sawRainBlock = shiftAvailabilities.some((s) => s.blockedReason === "RAIN");
 
-  if (resolved.mode === "MACHINE") {
+  if (resolved.mode === "SUN") {
+    for (const shift of activeShiftsForDay) {
+      const windowStart = Math.max(shift.startsAt, businessHours.opensAt);
+      const windowEnd = Math.min(shift.endsAt, businessHours.closesAt);
+
+      for (let min = windowStart; min + resolved.sunMinutes <= windowEnd; min += step) {
+        if (!fitsBusinessHours(min, resolved.sunMinutes)) continue;
+        const startMs = localDateTimeToUtc(isoDate, min).getTime();
+        const withinAdvance = startMs >= minStartUtcMs;
+        const sunCheck = hasFreeSunAt(shift, min, resolved.sunMinutes);
+        if (sunCheck.blockedReason === "RAIN") sawRainBlock = true;
+        slots.push({
+          minutes: min,
+          available: withinAdvance && sunCheck.ok,
+          shiftId: shift.id,
+        });
+      }
+    }
+  } else if (resolved.mode === "MACHINE") {
     for (
       let min = businessHours.opensAt;
       min + resolved.machineMinutes <= businessHours.closesAt;
@@ -254,23 +290,24 @@ export async function getAvailabilityForDate(
       if (!fitsBusinessHours(min, resolved.machineMinutes)) continue;
       const startMs = localDateTimeToUtc(isoDate, min).getTime();
       const withinAdvance = startMs >= minStartUtcMs;
-      const available = withinAdvance && hasFreeMachine(min);
-      slots.push({ minutes: min, available });
+      slots.push({ minutes: min, available: withinAdvance && hasFreeMachine(min) });
     }
   } else if (resolved.mode === "COMBO") {
-    // Horários de máquina dentro de cada turno de sol que tenha vaga e não esteja bloqueado
-    for (const shift of shiftAvailabilities) {
-      const shiftUsable = shift.remaining > 0 && !shift.blockedReason;
-      for (
-        let min = Math.max(shift.startsAt, businessHours.opensAt);
-        min + resolved.machineMinutes <= Math.min(shift.endsAt, businessHours.closesAt);
-        min += step
-      ) {
+    for (const shift of activeShiftsForDay) {
+      const windowStart = Math.max(shift.startsAt, businessHours.opensAt);
+      const windowEnd = Math.min(shift.endsAt, businessHours.closesAt);
+
+      for (let min = windowStart; min + resolved.machineMinutes <= windowEnd; min += step) {
         if (!fitsBusinessHours(min, resolved.machineMinutes)) continue;
         const startMs = localDateTimeToUtc(isoDate, min).getTime();
         const withinAdvance = startMs >= minStartUtcMs;
-        const available = shiftUsable && withinAdvance && hasFreeMachine(min);
-        slots.push({ minutes: min, available, shiftId: shift.id });
+        const sunCheck = hasFreeSunAt(shift, min, resolved.sunMinutes);
+        if (sunCheck.blockedReason === "RAIN") sawRainBlock = true;
+        slots.push({
+          minutes: min,
+          available: withinAdvance && sunCheck.ok && hasFreeMachine(min),
+          shiftId: shift.id,
+        });
       }
     }
   } else if (resolved.mode === "FREE") {
@@ -287,42 +324,19 @@ export async function getAvailabilityForDate(
           b.scope === "WHOLE_STUDIO" &&
           overlaps(startMs, endMs, b.startAt.getTime(), b.endAt.getTime())
       );
-      const available = startMs >= minStartUtcMs && !blocked;
-      slots.push({ minutes: min, available });
+      slots.push({ minutes: min, available: startMs >= minStartUtcMs && !blocked });
     }
   }
 
-  // Mensagem útil quando não há nenhuma opção no dia
+  // Mensagem clara quando não há nenhum horário livre no dia
   let unavailableReason: string | null = null;
-  if (resolved.mode === "SUN") {
-    const anyOpenShift = shiftAvailabilities.some((s) => s.remaining > 0 && s.bookable);
-    if (!anyOpenShift) {
-      const rainBlock = shiftAvailabilities.find((s) => s.blockedReason === "RAIN");
-      if (rainBlock) {
-        unavailableReason = BLOCK_REASON_LABELS.RAIN;
-      } else if (shiftAvailabilities.length === 0) {
-        unavailableReason = "Não há turno de sol neste dia da semana.";
-      } else if (shiftAvailabilities.every((s) => !s.bookable)) {
-        unavailableReason = `O turno da manhã de hoje já passou do prazo mínimo de ${Math.round(settings.minBookingAdvanceMinutes / 60)} h de antecedência.`;
-      } else {
-        unavailableReason = "Todas as vagas de sol estão preenchidas nesta data.";
-      }
-    }
-  } else if (resolved.mode === "COMBO") {
-    const rainBlock = shiftAvailabilities.find((s) => s.blockedReason === "RAIN");
-    const anySlot = slots.some((s) => s.available);
-    if (!anySlot) {
-      if (rainBlock) {
-        unavailableReason = BLOCK_REASON_LABELS.RAIN;
-      } else if (shiftAvailabilities.every((s) => s.remaining === 0)) {
-        unavailableReason = "Sem vagas de sol disponíveis nesta data.";
-      } else {
-        unavailableReason = "Sem horários disponíveis na máquina para a janela da manhã nesta data.";
-      }
-    }
-  } else if (needsMachine || resolved.mode === "FREE") {
-    if (!slots.some((s) => s.available)) {
-      unavailableReason = "Sem horários livres nesta data. Escolha outro dia.";
+  if (!slots.some((s) => s.available)) {
+    if (sawRainBlock) {
+      unavailableReason = BLOCK_REASON_LABELS.RAIN;
+    } else if (needsSun && activeShiftsForDay.length === 0) {
+      unavailableReason = "Não há atendimento de sol disponível neste dia da semana.";
+    } else if (needsMachine || needsSun || resolved.mode === "FREE") {
+      unavailableReason = "Sem horários livres nesta data. Escolha outro dia ou entre na lista de espera.";
     }
   }
 

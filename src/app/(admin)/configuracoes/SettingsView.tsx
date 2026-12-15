@@ -469,7 +469,7 @@ export function SettingsView({ initial }: { initial: SettingsPageData }) {
         <div className="grid gap-6 lg:grid-cols-2 items-start">
           <Card variant="cream" className="flex flex-col gap-5">
             <h2 className="font-display text-2xl font-semibold text-wine">
-              Turno de sol (vagas por manhã)
+              Atendimento no sol (janela e vagas por horário)
             </h2>
             {shifts.map((shift, idx) => (
               <div key={shift.id} className="flex flex-col gap-3">
@@ -484,7 +484,7 @@ export function SettingsView({ initial }: { initial: SettingsPageData }) {
                     }
                   />
                   <Input
-                    label="Vagas por turno"
+                    label="Vagas simultâneas por horário"
                     type="number"
                     min={1}
                     value={shift.capacity}

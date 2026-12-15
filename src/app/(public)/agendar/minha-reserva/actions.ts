@@ -11,7 +11,6 @@ import {
   dbDateToIsoDate,
   describeIsoDate,
   isValidIsoDate,
-  minutesToHHMM,
   todayIsoDate,
   weekdayOf,
 } from "@/lib/time";
@@ -100,13 +99,7 @@ export async function lookupPublicBookingAction(
     apt.status === "PENDING" ||
     apt.status === "RESCHEDULED_RAIN";
 
-  const hasMachine = apt.items.some((i) => i.machineMinutes > 0);
-  let timeLabel = formatTimeBR(apt.startAt);
-  if (apt.sunShift && !hasMachine) {
-    timeLabel = `${apt.sunShift.name} (${minutesToHHMM(apt.sunShift.startsAt)} às ${minutesToHHMM(apt.sunShift.endsAt)})`;
-  } else if (apt.sunShift && hasMachine) {
-    timeLabel = `${apt.sunShift.name} · máquina às ${formatTimeBR(apt.startAt)}`;
-  }
+  const timeLabel = `às ${formatTimeBR(apt.startAt)}`;
 
   const openByWd = new Map(hours.map((h) => [h.weekday, h.isOpen]));
   const today = todayIsoDate(now);

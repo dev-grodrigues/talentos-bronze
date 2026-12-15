@@ -1,27 +1,43 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArchFrame, Button } from "@/components/ui";
+import { ArchGallerySection } from "@/components/home/ArchGallerySection";
+import { ExperienceSection } from "@/components/home/ExperienceSection";
 import { EnvironmentScrollShowcase } from "@/components/home/EnvironmentScrollShowcase";
+import { FaqSection } from "@/components/home/FaqSection";
+import { LocationSection } from "@/components/home/LocationSection";
 
 export default function HomePage() {
   return (
     <main className="flex-1 flex flex-col">
-      {/* Topo terracota de apresentação alinhado à identidade visual */}
-      <section className="bg-terra text-text-on-dark px-5 pt-6 pb-16 sm:pb-24">
+      {/* Topo creme acolhedor alinhado à identidade visual */}
+      <section className="bg-cream text-ink px-5 pt-6 pb-16 sm:pb-24">
         <div className="mx-auto max-w-5xl flex flex-col gap-12 sm:gap-16">
           {/* Barra superior limpa */}
-          <header className="flex items-center justify-between gap-4 border-b border-text-on-dark/15 pb-4">
-            <span className="eyebrow text-gold">Talentos Bronze</span>
-            <nav className="flex items-center gap-5 text-xs sm:text-sm font-medium text-text-on-dark/85">
+          <header className="flex items-center justify-between gap-4 border-b border-sand pb-4">
+            <span className="eyebrow text-wine">Talentos Bronze</span>
+            <nav className="flex items-center gap-5 text-xs sm:text-sm font-medium text-wine/85">
               <a
                 href="#nosso-espaco"
-                className="hover:text-gold transition-colors"
+                className="hover:text-rust transition-colors"
               >
                 Nosso espaço
               </a>
+              <a
+                href="#experiencia"
+                className="hover:text-rust transition-colors"
+              >
+                Experiência
+              </a>
+              <a
+                href="#duvidas"
+                className="hover:text-rust transition-colors"
+              >
+                Dúvidas
+              </a>
               <Link
                 href="/agendar/minha-reserva"
-                className="hover:text-gold transition-colors"
+                className="hover:text-rust transition-colors"
               >
                 Minha reserva
               </Link>
@@ -31,14 +47,14 @@ export default function HomePage() {
           {/* Hero editorial */}
           <div className="grid gap-10 md:grid-cols-[1.2fr_0.8fr] items-center">
             <div className="flex flex-col gap-5">
-              <span className="eyebrow text-gold">
+              <span className="eyebrow text-rust">
                 Um amor por bronzear · Salvador, BA
               </span>
-              <h1 className="font-display text-4xl sm:text-6xl font-semibold leading-[1.08] text-text-on-dark">
+              <h1 className="font-display text-4xl sm:text-6xl font-semibold leading-[1.08] text-wine">
                 Seu brilho. Seu bronze. Sua beleza.
               </h1>
-              <p className="text-sm sm:text-base text-text-on-dark/85 max-w-xl leading-relaxed">
-                Bronzeamento natural sob o sol da manhã e bronzeamento na máquina UV com horário marcado. Reserve online em poucos passos, com cuidado personalizado para a sua pele.
+              <p className="text-sm sm:text-base text-muted max-w-xl leading-relaxed">
+                Bronzeamento natural sob o sol e bronzeamento na máquina UV com horário marcado. Reserve online em poucos passos, com cuidado personalizado para a sua pele.
               </p>
 
               <div className="flex flex-wrap gap-3 pt-2">
@@ -48,7 +64,7 @@ export default function HomePage() {
                   </Button>
                 </Link>
                 <Link href="/agendar/minha-reserva">
-                  <Button variant="outline-light" size="lg">
+                  <Button variant="secondary" size="lg">
                     Acessar minha reserva
                   </Button>
                 </Link>
@@ -56,9 +72,9 @@ export default function HomePage() {
 
               <a
                 href="#nosso-espaco"
-                className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-gold/90 hover:text-gold w-fit"
+                className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-rust hover:text-wine w-fit transition-colors"
               >
-                <span className="h-px w-8 bg-gold/70" aria-hidden="true" />
+                <span className="h-px w-8 bg-gold" aria-hidden="true" />
                 Role para conhecer o ambiente do estúdio
               </a>
             </div>
@@ -81,8 +97,20 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Seção clara com animação de scroll revelando a imagem do ambiente */}
+      {/* Seção com animação de scroll revelando a imagem do ambiente — sempre logo após o Hero */}
       <EnvironmentScrollShowcase />
+
+      {/* Seção 1: A experiência Talentos Bronze (sem preços e sem botões extras) */}
+      <ExperienceSection />
+
+      {/* Seção 2: Galeria em arcos (assinatura visual da marca) */}
+      <ArchGallerySection />
+
+      {/* Seção 4: Dúvidas rápidas (FAQ sanfona) */}
+      <FaqSection />
+
+      {/* Seção 5: Localização em Salvador + Instagram */}
+      <LocationSection />
 
       {/* Rodapé acolhedor */}
       <footer className="bg-wine text-text-on-dark/85 px-5 py-8 border-t border-gold/25">

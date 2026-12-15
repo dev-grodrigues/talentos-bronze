@@ -223,14 +223,13 @@ export function AgendaView({
     const [hh, mm] = newTime.split(":").map(Number);
     const startMin = (hh || 8) * 60 + (mm || 0);
     const needsSun = svc.sunMinutes > 0;
-    const needsMachineOrFree = svc.machineMinutes > 0 || svc.type === "ADDON";
 
     startTransition(async () => {
       const res = await createStaffAppointmentAction({
         serviceIds: [svc.id],
         date: newDate,
         sunShiftId: needsSun ? sunShifts[0]?.id : undefined,
-        startMinutes: needsMachineOrFree ? startMin : undefined,
+        startMinutes: startMin,
         name: newName,
         phone: newPhone,
         notes: newNotes || undefined,
@@ -852,7 +851,7 @@ export function AgendaView({
                 onChange={(e) => setNewDate(e.target.value)}
               />
               <Input
-                label="Horário (máquina / avulso)"
+                label="Horário"
                 type="time"
                 value={newTime}
                 onChange={(e) => setNewTime(e.target.value)}

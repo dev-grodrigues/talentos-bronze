@@ -328,6 +328,8 @@ export async function createPublicBooking(
         let appointmentEndAt: Date;
         let chosenSunShift: { id: string; name: string; startsAt: number; endsAt: number } | null =
           null;
+        let sunStartAt: Date | null = null;
+        let sunEndAt: Date | null = null;
         let chosenMachineId: string | null = null;
         let machineStartAt: Date | null = null;
         let machineEndAt: Date | null = null;
@@ -338,61 +340,89 @@ export async function createPublicBooking(
         const needsMachine = resolved.mode === "MACHINE" || resolved.mode === "COMBO";
 
         if (needsSun) {
-          if (!input.sunShiftId) {
-            throw new BookingValidationError("Escolha o turno da manhã.", "slot");
+          if (typeof input.startMinutes !== "number") {
+            throw new BookingValidationError("Escolha um horário disponível.", "slot");
           }
-          const shift = await tx.sunShift.findUnique({
-            where: { id: input.sunShiftId },
-          });
+          const shift = input.sunShiftId
+            ? await tx.sunShift.findUnique({ where: { id: input.sunShiftId } })
+            : await tx.sunShift.findFirst({ where: { active: true }, orderBy: { sortOrder: "asc" } });
+
           if (!shift || !shift.active || !shift.weekdays.includes(wd)) {
-            throw new BookingValidationError("Este turno não está disponível nesta data.", "slot");
+            throw new BookingValidationError("Atendimento no sol indisponível nesta data.", "slot");
           }
 
-          const shiftStartAt = localDateTimeToUtc(input.date, shift.startsAt);
-          const shiftEndAt = localDateTimeToUtc(input.date, shift.endsAt);
+          const startMin = input.startMinutes;
+          const sunEndMin = startMin + resolved.sunMinutes;
+
+          if (
+            startMin < Math.max(shift.startsAt, businessHours.opensAt) ||
+            sunEndMin > Math.min(shift.endsAt, businessHours.closesAt)
+          ) {
+            throw new BookingValidationError("Horário fora da janela de atendimento no sol.", "slot");
+          }
+
+          if (
+            businessHours.breakStart !== null &&
+            businessHours.breakEnd !== null &&
+            overlaps(startMin, sunEndMin, businessHours.breakStart, businessHours.breakEnd)
+          ) {
+            throw new BookingValidationError("Horário coincide com o intervalo do estúdio.", "slot");
+          }
+
+          const slotSunStart = localDateTimeToUtc(input.date, startMin);
+          const slotSunEnd = localDateTimeToUtc(input.date, sunEndMin);
+
+          if (slotSunStart.getTime() < minStartMs) {
+            throw new BookingValidationError(
+              "Este horário não atende à antecedência mínima. Escolha outro horário.",
+              "slot"
+            );
+          }
 
           const sunBlocked = blocks.some((b) => {
             if (b.scope === "MACHINE_ONLY") return false;
             if (b.sunShiftId && b.sunShiftId !== shift.id) return false;
             return overlaps(
-              shiftStartAt.getTime(),
-              shiftEndAt.getTime(),
+              slotSunStart.getTime(),
+              slotSunEnd.getTime(),
               b.startAt.getTime(),
               b.endAt.getTime()
             );
           });
           if (sunBlocked) {
             throw new BookingValidationError(
-              "Este turno foi bloqueado (clima ou agenda). Escolha outra data.",
+              "Este horário está bloqueado (clima ou agenda). Escolha outra data.",
               "slot"
             );
           }
 
           const usedSunSeats = reservations
-            .filter((r) => r.kind === "SUN" && r.sunShiftId === shift.id)
+            .filter(
+              (r) =>
+                r.kind === "SUN" &&
+                r.sunShiftId === shift.id &&
+                overlaps(
+                  slotSunStart.getTime(),
+                  slotSunEnd.getTime(),
+                  r.startAt.getTime(),
+                  r.endAt.getTime()
+                )
+            )
             .reduce((sum, r) => sum + r.seats, 0);
 
           if (usedSunSeats + 1 > shift.capacity) {
             throw new BookingValidationError(
-              "As vagas de sol deste turno acabaram de esgotar. Escolha outra data.",
-              "slot"
-            );
-          }
-
-          if (
-            resolved.mode === "SUN" &&
-            minStartMs > shiftEndAt.getTime() - resolved.sunMinutes * 60_000
-          ) {
-            throw new BookingValidationError(
-              "O turno selecionado não atende à antecedência mínima.",
+              "As vagas no sol para este horário acabaram de esgotar. Escolha outro horário.",
               "slot"
             );
           }
 
           chosenSunShift = shift;
-          appointmentStartAt = shiftStartAt;
-          appointmentEndAt = shiftEndAt;
-          timeLabel = `${shift.name} (${minutesToHHMM(shift.startsAt)} às ${minutesToHHMM(shift.endsAt)})`;
+          sunStartAt = slotSunStart;
+          sunEndAt = slotSunEnd;
+          appointmentStartAt = slotSunStart;
+          appointmentEndAt = localDateTimeToUtc(input.date, startMin + resolved.totalMinutes);
+          timeLabel = `às ${minutesToHHMM(startMin)}`;
         } else {
           appointmentStartAt = now;
           appointmentEndAt = now;
@@ -490,13 +520,12 @@ export async function createPublicBooking(
             );
             timeLabel = `às ${minutesToHHMM(startMin)}`;
           } else {
-            // COMBO: guarda a janela do turno e destaca o horário da máquina
             appointmentStartAt = slotStart;
             appointmentEndAt = localDateTimeToUtc(
               input.date,
-              Math.max(endMin, chosenSunShift!.endsAt)
+              startMin + resolved.totalMinutes
             );
-            timeLabel = `${chosenSunShift!.name} · máquina às ${minutesToHHMM(startMin)}`;
+            timeLabel = `às ${minutesToHHMM(startMin)}`;
           }
         }
 
@@ -617,17 +646,15 @@ export async function createPublicBooking(
 
         // Reservas de recurso
         const reservationsToCreate: Prisma.ResourceReservationCreateManyInput[] = [];
-        if (chosenSunShift) {
-          const shiftStart = localDateTimeToUtc(input.date, chosenSunShift.startsAt);
-          const shiftEnd = localDateTimeToUtc(input.date, chosenSunShift.endsAt);
+        if (chosenSunShift && sunStartAt && sunEndAt) {
           reservationsToCreate.push({
             appointmentId: appointment.id,
             kind: "SUN",
             sunShiftId: chosenSunShift.id,
             localDate: dbDate,
-            startAt: shiftStart,
-            endAt: shiftEnd,
-            bufferEndAt: shiftEnd,
+            startAt: sunStartAt,
+            endAt: sunEndAt,
+            bufferEndAt: sunEndAt,
             seats: 1,
             active: true,
           });

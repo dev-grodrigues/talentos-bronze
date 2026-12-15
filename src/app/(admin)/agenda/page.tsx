@@ -9,7 +9,6 @@ import {
   isoDateToDbDate,
   isValidIsoDate,
   localDateTimeToUtc,
-  minutesToHHMM,
   todayIsoDate,
   weekdayOf,
 } from "@/lib/time";
@@ -119,12 +118,7 @@ export default async function AgendaPage({ searchParams }: PageProps) {
   const appointments: AgendaAppointmentDTO[] = appointmentsRaw.map((apt) => {
     const hasSun = apt.items.some((i) => i.sunMinutes > 0);
     const hasMachine = apt.items.some((i) => i.machineMinutes > 0);
-    let timeLabel = formatTimeBR(apt.startAt);
-    if (apt.sunShift && !hasMachine) {
-      timeLabel = `${apt.sunShift.name} (${minutesToHHMM(apt.sunShift.startsAt)}–${minutesToHHMM(apt.sunShift.endsAt)})`;
-    } else if (apt.sunShift && hasMachine) {
-      timeLabel = `${apt.sunShift.name} · máq. ${formatTimeBR(apt.startAt)}`;
-    }
+    const timeLabel = formatTimeBR(apt.startAt);
 
     return {
       id: apt.id,

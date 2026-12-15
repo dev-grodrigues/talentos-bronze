@@ -150,9 +150,9 @@ export function StepSchedule({
           </span>
           {availability && (
             <span className="text-xs font-medium text-muted">
-              {availability.mode === "SUN" && "Vaga por turno da manhã"}
-              {availability.mode === "MACHINE" && "Horário marcado"}
-              {availability.mode === "COMBO" && "Turno da manhã + máquina"}
+              {availability.mode === "SUN" && "Horário marcado no sol"}
+              {availability.mode === "MACHINE" && "Horário marcado na máquina"}
+              {availability.mode === "COMBO" && "Sol + máquina com horário marcado"}
               {availability.mode === "FREE" && "Horário marcado"}
             </span>
           )}
@@ -243,91 +243,9 @@ export function StepSchedule({
               </div>
             )}
           </div>
-        ) : availability.mode === "SUN" ? (
-          /* Modo SOL: escolha de turno da manhã com contador claro de vagas */
-          <div className="flex flex-col gap-3">
-            {availability.shifts.map((shift) => {
-              const usable = shift.remaining > 0 && shift.bookable && !shift.blockedReason;
-              const isSelected = selectedShiftId === shift.id;
-              return (
-                <button
-                  key={shift.id}
-                  type="button"
-                  disabled={!usable}
-                  onClick={() =>
-                    onSelectChoice({
-                      date: selectedDate,
-                      sunShiftId: shift.id,
-                    })
-                  }
-                  className={cn(
-                    "w-full text-left rounded-[var(--radius-md)] border p-4 transition-colors",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rust",
-                    !usable && "border-sand/60 bg-surface-light/60 opacity-60 cursor-not-allowed",
-                    usable &&
-                      !isSelected &&
-                      "border-sand bg-surface-light hover:border-rust cursor-pointer",
-                    isSelected && "border-wine bg-wine text-text-on-dark cursor-pointer"
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <span
-                        className={cn(
-                          "font-display text-2xl font-semibold block",
-                          isSelected ? "text-text-on-dark" : "text-wine"
-                        )}
-                      >
-                        Turno da {shift.name.toLowerCase()}
-                      </span>
-                      <span
-                        className={cn(
-                          "text-sm",
-                          isSelected ? "text-text-on-dark/85" : "text-muted"
-                        )}
-                      >
-                        Chegada entre {minutesToHHMM(shift.startsAt)} e{" "}
-                        {minutesToHHMM(shift.endsAt)}
-                      </span>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold",
-                          isSelected
-                            ? "bg-gold text-text-on-gold"
-                            : "bg-cream text-wine border border-sand"
-                        )}
-                      >
-                        {shift.remaining === 1
-                          ? "1 vaga livre"
-                          : `${shift.remaining} vagas livres`}
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-            <p className="text-xs text-muted leading-relaxed">
-              Se chover ou ficar nublado no dia, avisamos você e remarcamos sem nenhum custo.
-            </p>
-          </div>
         ) : (
-          /* Modos MACHINE, COMBO e FREE: grade de horários */
+          /* Grade de horários clicáveis para todos os serviços (Sol, Máquina, Combinado e Adicional) */
           <div className="flex flex-col gap-4">
-            {availability.mode === "COMBO" && availability.shifts.length > 0 && (
-              <div className="rounded-[var(--radius-sm)] border border-sand bg-surface-light px-3.5 py-2.5 text-xs text-muted flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  Sua vaga no sol da manhã será reservada junto com o horário da máquina abaixo.
-                </span>
-                <span className="font-semibold text-wine">
-                  {availability.shifts[0].remaining}{" "}
-                  {availability.shifts[0].remaining === 1 ? "vaga de sol" : "vagas de sol"}
-                </span>
-              </div>
-            )}
-
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
               {availability.slots.map((slot) => {
                 const isSelected =
@@ -362,6 +280,12 @@ export function StepSchedule({
                 );
               })}
             </div>
+
+            {(availability.mode === "SUN" || availability.mode === "COMBO") && (
+              <p className="text-xs text-muted leading-relaxed">
+                Se chover ou ficar nublado no dia, avisamos você e remarcamos sem nenhum custo.
+              </p>
+            )}
           </div>
         )}
       </div>

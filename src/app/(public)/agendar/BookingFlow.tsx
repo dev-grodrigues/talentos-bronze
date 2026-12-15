@@ -165,17 +165,10 @@ export function BookingFlow({ data }: { data: BookingPageData }) {
     if (!slotChoice) return null;
     const dayStr = describeIsoDate(slotChoice.date).br;
     if (typeof slotChoice.startMinutes === "number") {
-      const hhmm = minutesToHHMM(slotChoice.startMinutes);
-      if (slotChoice.sunShiftId) return `${dayStr} · manhã (máquina ${hhmm})`;
-      return `${dayStr} às ${hhmm}`;
-    }
-    if (slotChoice.sunShiftId) {
-      const shift = availability?.shifts.find((s) => s.id === slotChoice.sunShiftId);
-      const label = shift ? shift.name.toLowerCase() : "manhã";
-      return `${dayStr} · turno da ${label}`;
+      return `${dayStr} às ${minutesToHHMM(slotChoice.startMinutes)}`;
     }
     return dayStr;
-  }, [slotChoice, availability]);
+  }, [slotChoice]);
 
   const canAdvance =
     (step === 1 && selectedIds.length > 0) ||

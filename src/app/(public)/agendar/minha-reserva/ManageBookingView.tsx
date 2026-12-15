@@ -270,26 +270,6 @@ export function ManageBookingView() {
 
                 {avail?.unavailableReason ? (
                   <p className="text-sm text-muted">{avail.unavailableReason}</p>
-                ) : avail?.mode === "SUN" ? (
-                  <div className="flex flex-col gap-2">
-                    {avail.shifts.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        disabled={s.remaining === 0 || !s.bookable}
-                        onClick={() => setChosenShiftId(s.id)}
-                        className={cn(
-                          "rounded-[var(--radius-sm)] border p-3 text-left text-sm cursor-pointer",
-                          chosenShiftId === s.id
-                            ? "border-wine bg-wine text-text-on-dark"
-                            : "border-sand bg-surface-light text-ink"
-                        )}
-                      >
-                        Turno da {s.name.toLowerCase()} ({minutesToHHMM(s.startsAt)}–
-                        {minutesToHHMM(s.endsAt)}) · {s.remaining} vagas
-                      </button>
-                    ))}
-                  </div>
                 ) : (
                   <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                     {avail?.slots.map((slot) => (

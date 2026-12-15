@@ -68,9 +68,9 @@ async function seedResources() {
   if (shiftCount === 0) {
     await prisma.sunShift.create({
       data: {
-        name: "Manhã",
+        name: "Sol (diurno)",
         startsAt: hm("07:00"),
-        endsAt: hm("11:00"),
+        endsAt: hm("17:00"),
         capacity: 4,
         weekdays: [1, 2, 3, 4, 5, 6],
         sortOrder: 1,
@@ -84,7 +84,7 @@ async function seedServices() {
     {
       slug: "bronze-natural",
       name: "Bronze natural",
-      description: "Feito no sol, somente pela manhã.",
+      description: "Feito no sol, com horário agendado.",
       type: "SUN" as const,
       priceCents: 9499,
       sunMinutes: 30,

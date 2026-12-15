@@ -13,7 +13,7 @@ interface StepServiceProps {
 }
 
 function modalityLabel(service: PublicService): string {
-  if (service.type === "SUN") return `Sol pela manhã · ${service.sunMinutes} min`;
+  if (service.type === "SUN") return `No sol · ${service.sunMinutes} min`;
   if (service.type === "MACHINE") return `Máquina UV · ${service.machineMinutes} min`;
   if (service.type === "COMBO") {
     return `Sol ${service.sunMinutes} min + máquina ${service.machineMinutes} min`;
@@ -39,7 +39,7 @@ export function StepService({
           Qual bronze você deseja hoje?
         </h2>
         <p className="text-sm sm:text-base text-muted max-w-prose">
-          Escolha o procedimento principal. Os serviços com sol acontecem na janela da manhã; na máquina, você escolhe o horário exato.
+          Escolha o procedimento principal e, na etapa seguinte, selecione o dia e o horário que preferir.
         </p>
       </div>
 
