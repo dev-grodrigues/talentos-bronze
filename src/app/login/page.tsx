@@ -34,7 +34,7 @@ async function LoginContent() {
         </div>
 
         <p className="text-xs text-text-on-dark/65">
-          Um amor por bronzear · Salvador, Bahia
+          Um amor por bronzear · Camaçari, Bahia
         </p>
       </section>
 

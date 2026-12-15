@@ -1,5 +1,5 @@
 const MAPS_URL =
-  "https://www.google.com/maps/search/?api=1&query=Talentos+Bronze+Salvador+BA";
+  "https://www.google.com/maps/search/?api=1&query=Talentos+Bronze+Camaçari+BA";
 const INSTAGRAM_URL = "https://www.instagram.com/talentos_bronzze/";
 const WHATSAPP_URL = "https://wa.me/5571982699963";
 
@@ -14,7 +14,7 @@ export function LocationSection() {
           <div className="flex flex-col gap-3">
             <span className="eyebrow text-gold">Localização e contato</span>
             <h2 className="font-display text-3xl sm:text-5xl font-semibold text-text-on-dark leading-[1.1]">
-              Esperamos por você em Salvador
+              Esperamos por você em Camaçari
             </h2>
             <p className="text-sm sm:text-base text-text-on-dark/80 max-w-xl leading-relaxed">
               Atendimento com horário marcado para garantir privacidade, conforto e atenção exclusiva em cada sessão.
@@ -25,7 +25,7 @@ export function LocationSection() {
             <div className="py-4 flex flex-col sm:flex-row sm:justify-between gap-1">
               <dt className="text-gold font-medium">Local</dt>
               <dd className="text-text-on-dark sm:text-right">
-                Salvador, Bahia{" "}
+                Camaçari, Bahia{" "}
                 <span className="block text-xs text-text-on-dark/70">
                   Endereço completo enviado junto à confirmação
                 </span>

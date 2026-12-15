@@ -50,7 +50,7 @@ export default function HomePage() {
           <div className="grid gap-10 md:grid-cols-[1.2fr_0.8fr] items-center">
             <div className="flex flex-col gap-5">
               <span className="eyebrow text-rust">
-                Um amor por bronzear · Salvador, BA
+                Um amor por bronzear · Camaçari, BA
               </span>
               <h1 className="font-display text-4xl sm:text-6xl font-semibold leading-[1.08] text-wine">
                 Seu brilho. Seu bronze. Sua beleza.
@@ -111,7 +111,7 @@ export default function HomePage() {
       {/* Seção 4: Dúvidas rápidas (FAQ sanfona) */}
       <FaqSection />
 
-      {/* Seção 5: Localização em Salvador + Instagram */}
+      {/* Seção 5: Localização em Camaçari + Instagram */}
       <LocationSection />
 
       {/* Rodapé acolhedor */}
@@ -122,7 +122,7 @@ export default function HomePage() {
               Talentos Bronze
             </span>
             <span className="text-text-on-dark/70">
-              Salvador, Bahia · @talentos_bronzze
+              Camaçari, Bahia · @talentos_bronzze
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-5">

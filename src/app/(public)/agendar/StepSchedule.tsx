@@ -76,7 +76,7 @@ export function StepSchedule({
           Escolha o dia e o horário
         </h2>
         <p className="text-sm sm:text-base text-muted max-w-prose">
-          Horários no fuso de Salvador (BA). Mostramos apenas vagas realmente livres.
+          Horários no fuso de Camaçari (BA). Mostramos apenas vagas realmente livres.
         </p>
       </div>
 

@@ -286,7 +286,7 @@ export async function buildDashboardPdfBuffer(
 
   // Rodapé
   page.drawText(
-    safePdfText("Talentos Bronze - Salvador, BA - Gerado automaticamente pelo sistema interno"),
+    safePdfText("Talentos Bronze - Camaçari, BA - Gerado automaticamente pelo sistema interno"),
     {
       x: margin,
       y: 26,

@@ -89,7 +89,7 @@ export function EnvironmentScrollShowcase() {
       >
         <Image
           src="/images/ambiente-estudio.jpg"
-          alt="Ambiente ensolarado do estúdio Talentos Bronze em Salvador com espreguiçadeiras creme, paredes terracota e plantas tropicais"
+          alt="Ambiente ensolarado do estúdio Talentos Bronze em Camaçari com espreguiçadeiras creme, paredes terracota e plantas tropicais"
           fill
           sizes="100vw"
           className="object-cover"
@@ -118,7 +118,7 @@ export function EnvironmentScrollShowcase() {
             willChange: "transform, opacity",
           }}
         >
-          <span className="eyebrow text-gold">Nosso espaço em Salvador</span>
+          <span className="eyebrow text-gold">Nosso espaço em Camaçari</span>
           <h2 className="font-display text-4xl sm:text-5xl font-semibold text-text-on-dark leading-[1.1] drop-shadow-sm">
             Um ambiente pensado para o seu momento de cuidado
           </h2>

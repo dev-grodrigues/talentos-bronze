@@ -7,7 +7,7 @@ import { BookingFlow } from "./BookingFlow";
 export const metadata: Metadata = {
   title: "Agendar horário — Talentos Bronze",
   description:
-    "Agende seu bronze natural, bronze na máquina, turbo, intense ou banho de lua em Salvador, BA.",
+    "Agende seu bronze natural, bronze na máquina, turbo, intense ou banho de lua em Camaçari, BA.",
 };
 
 async function BookingLoader() {

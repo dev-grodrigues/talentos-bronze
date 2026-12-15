@@ -22,7 +22,7 @@ const FAQ_ITEMS = [
   {
     question: "E se chover ou ficar nublado no dia do meu bronze natural?",
     answer:
-      "Fique tranquila: nos procedimentos que dependem de sol, se o tempo virar em Salvador, nossa equipe avisa pelo WhatsApp e libera a remarcação sem nenhum custo ou penalidade.",
+      "Fique tranquila: nos procedimentos que dependem de sol, se o tempo virar em Camaçari, nossa equipe avisa pelo WhatsApp e libera a remarcação sem nenhum custo ou penalidade.",
   },
   {
     question: "Por que existe intervalo mínimo entre sessões e ficha de cuidados?",

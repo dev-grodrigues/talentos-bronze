@@ -11,7 +11,7 @@ const GALLERY_ITEMS = [
   },
   {
     src: "/images/galeria-solario.jpg",
-    alt: "Espreguiçadeira creme sob arco terracota no solário ao ar livre em Salvador",
+    alt: "Espreguiçadeira creme sob arco terracota no solário ao ar livre em Camaçari",
     title: "Solário ao ar livre",
     caption: "Conforto e luz natural em um espaço reservado para o seu bronze natural.",
     elevate: true,

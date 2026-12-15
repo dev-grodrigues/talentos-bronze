@@ -17,7 +17,7 @@ const bodySans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Talentos Bronze — Um amor por bronzear",
   description:
-    "Agendamento online e gestão do estúdio Talentos Bronze em Salvador, BA.",
+    "Agendamento online e gestão do estúdio Talentos Bronze em Camaçari, BA.",
 };
 
 export default function RootLayout({

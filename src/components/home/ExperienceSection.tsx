@@ -12,7 +12,7 @@ const PILLARS = [
   {
     title: "Tranquilidade se o tempo virar",
     description:
-      "Nos procedimentos feitos ao ar livre, se o dia amanhecer nublado ou chover em Salvador, nossa equipe avisa você e garante a remarcação sem nenhum custo.",
+      "Nos procedimentos feitos ao ar livre, se o dia amanhecer nublado ou chover em Camaçari, nossa equipe avisa você e garante a remarcação sem nenhum custo.",
   },
 ];
 

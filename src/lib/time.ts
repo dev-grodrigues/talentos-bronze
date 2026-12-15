@@ -25,7 +25,7 @@ export function dbDateToIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Data civil de hoje em Salvador. */
+/** Data civil de hoje em Camaçari. */
 export function todayIsoDate(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: STUDIO_TZ,
